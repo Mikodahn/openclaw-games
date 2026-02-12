@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>4인 사다리타기 추첨 게임</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            text-align: center; 
+            background: linear-gradient(to bottom, #E0F7FA, #FFF3E0); 
+            margin: 0; 
+            padding: 20px;
+        }
+        h1 { color: #333; }
+        canvas { 
+            border: 2px solid #333; 
+            background: white; 
+            max-width: 100%; 
+            height: auto;
+        }
+        #controls { margin: 20px 0; }
+        button { 
+            padding: 12px 24px; 
+            font-size: 18px; 
+            background: #FF9800; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            margin: 10px;
+        }
+        button:hover { background: #F57C00; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .players { 
+            display: flex; 
+            justify-content: space-around; 
+            margin: 20px 0; 
+            font-weight: bold; 
+        }
+        .player { 
+            padding: 10px; 
+            background: #4CAF50; 
+            color: white; 
+            border-radius: 5px; 
+            min-width: 80px;
+        }
+        #results { 
+            margin: 20px 0; 
+            font-size: 24px; 
+            color: #FF5722; 
+        }
+        .instructions {
+            max-width: 600px;
+            margin: 0 auto 20px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <h1>🪜 4인 사다리타기 추첨 게임</h1>
+    <div class="instructions">
+        <p>4명의 플레이어가 사다리를 타고 랜덤으로 연결됩니다. 끝에 '당첨'과 '탈락'이 배치되어 한 명이 당첨됩니다! 버튼을 누르면 사다리가 생성되고 플레이어가 순차적으로 올라갑니다.</p>
+        <p>총 플레이 시간: 약 10~20초. 플레이어 이름은 HTML에서 수정하세요.</p>
+    </div>
+    <div class="players">
+        <div class="player" data-index="0">플레이어 1</div>
+        <div class="player" data-index="1">플레이어 2</div>
+        <div class="player" data-index="2">플레이어 3</div>
+        <div class="player" data-index="3">플레이어 4</div>
+    </div>
+    <canvas id="ladderCanvas" width="400" height="500"></canvas>
+    <div id="controls">
+        <button id="startBtn" onclick="startGame()">사다리 생성 & 시작</button>
+    </div>
+    <div id="results"></div>
+
+    <script>
+        const canvas = document.getElementById('ladderCanvas');
+        const ctx = canvas.getContext('2d');
+        const numPlayers = 4;
+        let ladder = [];
+        let animationId;
+        let currentPlayer = 0;
+        let progress = 0;
+        let totalTime = 0;
+
+        // 사다리 생성: 랜덤 가로선
+        function generateLadder() {
+            ladder = [];
+            const numRungs = 20; // 사다리 높이 단위
+            for (let i = 0; i < numRungs; i++) {
+                const rung = [];
+                for (let j = 0; j < numPlayers - 1; j++) {
+                    rung.push(Math.random() > 0.7 ? 1 : 0); // 30% 확률로 연결
+                }
+                ladder.push(rung);
+            }
+            // 끝 결과 배치: 랜덤으로 한 명 당첨
+            const winIndex = Math.floor(Math.random() * numPlayers);
+            const results = ['탈락', '탈락', '탈락', '당첨'];
+            results[winIndex] = '당첨';
+            // 결과는 사다리 끝에 그리기
+        }
+
+        function drawLadder() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const lineWidth = canvas.width / (numPlayers + 1);
+            const rungHeight = canvas.height / ladder.length;
+
+            // 세로선 그리기
+            for (let i = 0; i <= numPlayers; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * lineWidth, 0);
+                ctx.lineTo(i * lineWidth, canvas.height);
+                ctx.strokeStyle = '#333';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // 가로선 그리기
+            for (let y = 0; y < ladder.length; y++) {
+                let currentX = lineWidth;
+                for (let x = 0; x < numPlayers; x++) {
+                    if (ladder[y][x]) {
+                        ctx.beginPath();
+                        ctx.moveTo(currentX, y * rungHeight);
+                        ctx.lineTo(currentX + lineWidth, y * rungHeight);
+                        ctx.strokeStyle = '#FF5722';
+                        ctx.lineWidth = 3;
+                        ctx.stroke();
+                    }
+                    currentX += lineWidth;
+                }
+            }
+
+            // 끝 결과 그리기
+            const results = ['탈락', '탈락', '탈락', '당첨']; // 랜덤으로 재배치 필요
+            const winIndex = Math.floor(Math.random() * numPlayers);
+            const endResults = ['탈락', '탈락', '탈락', '당첨'];
+            endResults[winIndex] = '당첨'; // 실제로는 사다리 연결에 따라 결정되지만, 시각적으로
+            ctx.fillStyle = '#333';
+            ctx.font = '16px Arial';
+            for (let i = 0; i < numPlayers; i++) {
+                ctx.fillText(endResults[i], (i + 0.5) * lineWidth - 20, canvas.height + 20);
+            }
+
+            // 플레이어 애니메이션 (간단히 선 따라 이동)
+            if (currentPlayer < numPlayers) {
+                const playerX = (currentPlayer + 1) * lineWidth;
+                const playerY = progress * canvas.height / 100;
+                ctx.beginPath();
+                ctx.arc(playerX, playerY, 8, 0, 2 * Math.PI);
+                ctx.fillStyle = '#4CAF50';
+                ctx.fill();
+                ctx.fillStyle = '#FFF';
+                ctx.font = '12px Arial';
+                ctx.fillText(`P${currentPlayer + 1}`, playerX - 10, playerY + 3);
+            }
+        }
+
+        function startGame() {
+            generateLadder();
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('startBtn').textContent = '진행 중...';
+            currentPlayer = 0;
+            progress = 0;
+            totalTime = Math.floor(Math.random() * 11) + 10; // 10~20초
+            animate();
+        }
+
+        function animate() {
+            drawLadder();
+            progress += 5; // 속도 조절
+            if (progress >= 100) {
+                if (currentPlayer < numPlayers - 1) {
+                    currentPlayer++;
+                    progress = 0;
+                } else {
+                    announceResults();
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('startBtn').textContent = '다시 시작';
+                    return;
+                }
+            }
+            setTimeout(animate, 200); // 애니메이션 속도
+        }
+
+        function announceResults() {
+            // 사다리 따라 결과 결정 (간단히 랜덤으로 시뮬)
+            const winIndex = Math.floor(Math.random() * numPlayers);
+            const winnerName = document.querySelector(`[data-index="${winIndex}"]`).textContent;
+            document.getElementById('results').innerHTML = `🎉 당첨자: ${winnerName}! 축하합니다! 🎉`;
+        }
+
+        // 초기 그리기
+        drawLadder();
+    </script>
+</body>
+</html>

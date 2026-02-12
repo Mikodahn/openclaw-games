@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>5인 추첨 게임 - 핀볼 스타일 생존자</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            text-align: center; 
+            background: linear-gradient(to bottom, #87CEEB, #98FB98); 
+            margin: 0; 
+            padding: 20px;
+        }
+        h1 { color: #333; }
+        .players { 
+            display: flex; 
+            justify-content: center; 
+            flex-wrap: wrap; 
+            margin: 30px 0; 
+        }
+        .player { 
+            width: 120px; 
+            height: 120px; 
+            background: radial-gradient(circle, #FF6B6B, #4ECDC4); 
+            color: white; 
+            margin: 15px; 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 18px; 
+            font-weight: bold; 
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2); 
+            transition: all 0.5s ease;
+            position: relative;
+        }
+        .eliminated { 
+            animation: fall 1.5s ease-in forwards; 
+            pointer-events: none;
+        }
+        @keyframes fall {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(300px) rotate(360deg); opacity: 0; }
+        }
+        #timer { 
+            font-size: 28px; 
+            color: #FF4500; 
+            margin: 20px 0; 
+            font-weight: bold;
+        }
+        button { 
+            padding: 12px 24px; 
+            font-size: 20px; 
+            background: #4CAF50; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            margin: 10px;
+        }
+        button:hover { background: #45a049; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        #winner { 
+            font-size: 36px; 
+            color: gold; 
+            margin: 30px 0; 
+            font-weight: bold; 
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .instructions {
+            max-width: 600px;
+            margin: 0 auto 20px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔮 5인 추첨 게임 - 핀볼 생존자</h1>
+    <div class="instructions">
+        <p>5명의 플레이어 중 하나씩 랜덤으로 탈락하며, 가장 마지막에 남는 사람이 당첨됩니다! 핀볼처럼 공이 떨어지며 사라지는 애니메이션으로 진행돼요.</p>
+        <p>총 플레이 시간: 30~60초. 플레이어 이름은 HTML에서 직접 수정 가능해요.</p>
+    </div>
+    <button id="startBtn" onclick="startGame()">게임 시작</button>
+    <div id="timer"></div>
+    <div class="players" id="players">
+        <div class="player" data-name="플레이어 1">1️⃣</div>
+        <div class="player" data-name="플레이어 2">2️⃣</div>
+        <div class="player" data-name="플레이어 3">3️⃣</div>
+        <div class="player" data-name="플레이어 4">4️⃣</div>
+        <div class="player" data-name="플레이어 5">5️⃣</div>
+    </div>
+    <div id="winner"></div>
+
+    <script>
+        let timerInterval;
+        let timeLeft = 0;
+        let startBtn;
+
+        function startGame() {
+            const players = document.querySelectorAll('.player');
+            if (players.length !== 5) {
+                alert('플레이어가 5명이 아닙니다. 페이지를 새로고침하세요.');
+                return;
+            }
+
+            // 초기화
+            document.getElementById('winner').innerHTML = '';
+            players.forEach(p => {
+                p.classList.remove('eliminated');
+                p.style.animation = 'none';
+            });
+            startBtn = document.getElementById('startBtn');
+            startBtn.disabled = true;
+            startBtn.textContent = '진행 중...';
+
+            // 총 시간 랜덤 30~60초
+            const totalTime = Math.floor(Math.random() * 31) + 30;
+            timeLeft = totalTime;
+            document.getElementById('timer').innerHTML = `총 시간: ${totalTime}초 | 남은 시간: ${timeLeft}초`;
+
+            // 4번 탈락: 각 탈락 간격을 총 시간 / 4 정도로
+            const numEliminations = 4;
+            const baseInterval = (totalTime * 1000) / numEliminations;
+            let currentPlayers = Array.from(players);
+
+            for (let i = 1; i <= numEliminations; i++) {
+                setTimeout(() => {
+                    if (currentPlayers.length > 1) {
+                        eliminateRandom(currentPlayers);
+                        currentPlayers = currentPlayers.filter(p => !p.classList.contains('eliminated'));
+                    }
+                }, i * baseInterval);
+            }
+
+            // 타이머 업데이트
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timer').innerHTML = `남은 시간: ${timeLeft}초`;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    announceWinner();
+                    startBtn.disabled = false;
+                    startBtn.textContent = '다시 시작';
+                }
+            }, 1000);
+
+            // 게임 끝
+            setTimeout(() => {
+                clearInterval(timerInterval);
+                announceWinner();
+                startBtn.disabled = false;
+                startBtn.textContent = '다시 시작';
+            }, totalTime * 1000);
+        }
+
+        function eliminateRandom(activePlayers) {
+            if (activePlayers.length <= 1) return;
+            const randomIndex = Math.floor(Math.random() * activePlayers.length);
+            const player = activePlayers[randomIndex];
+            player.classList.add('eliminated');
+            // 이름 표시
+            player.innerHTML = player.dataset.name + ' (탈락)';
+        }
+
+        function announceWinner() {
+            const activePlayers = document.querySelectorAll('.player:not(.eliminated)');
+            if (activePlayers.length === 1) {
+                const winner = activePlayers[0];
+                const winnerName = winner.dataset.name;
+                document.getElementById('winner').innerHTML = `🎉 당첨자: ${winnerName}! 축하합니다! 🎉`;
+            } else {
+                document.getElementById('winner').innerHTML = '오류가 발생했습니다. 다시 시작하세요.';
+            }
+            document.getElementById('timer').innerHTML = '';
+        }
+    </script>
+</body>
+</html>
